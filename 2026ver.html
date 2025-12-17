@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>個人睡眠健康中控台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+
+        .animate-enter { animation: slideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .progress-ring__circle {
+            transition: stroke-dashoffset 1s ease-in-out;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+
+        .clickable-metric {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .clickable-metric:hover {
+            transform: scale(1.02);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen pb-20">
+
+    <!-- 頂部導航 -->
+    <nav class="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200 px-4 py-3">
+        <div class="max-w-5xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="bg-indigo-600 text-white p-1.5 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/><path d="M5 12h14"/></svg>
+                </div>
+                <span class="font-bold text-slate-900 tracking-tight">SleepOS</span>
+            </div>
+            
+            <div class="flex gap-2">
+                <button onclick="openProfileModal()" class="text-sm font-medium text-slate-500 hover:text-indigo-600 px-3 py-1.5 rounded-md hover:bg-slate-100 transition-colors flex items-center gap-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    個人基準
+                </button>
+                <button onclick="toggleHistory()" class="text-sm font-medium text-slate-500 hover:text-indigo-600 px-3 py-1.5 rounded-md hover:bg-slate-100 transition-colors">
+                    歷史趨勢
+                </button>
+                <button onclick="openInputModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-4 py-1.5 rounded-full shadow-sm shadow-indigo-200 transition-all transform hover:scale-105 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    記錄今日
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-5xl mx-auto p-4 md:p-6 space-y-6">
+
+        <!-- 1. Hero Section -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 animate-enter">
+            <!-- 左側：大分數顯示 (可點擊分析) -->
+            <div class="md:col-span-5 lg:col-span-4">
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 h-full flex flex-col justify-between relative overflow-hidden clickable-metric group" onclick="openAnalysis('score')">
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-full -mr-10 -mt-10 transition-transform group-hover:scale-110"></div>
+                    <div class="absolute top-4 right-4 text-indigo-200 group-hover:text-indigo-400 transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                    </div>
+                    
+                    <div>
+                        <p class="text-slate-500 font-medium mb-1">今日睡眠分數</p>
+                        <div class="flex items-baseline gap-2">
+                            <span id="hero-score" class="text-6xl font-black text-slate-900 tracking-tighter">--</span>
+                            <span class="text-lg text-slate-400 font-medium">/100</span>
+                        </div>
+                    </div>
+
+                    <div class="mt-8">
+                        <div id="hero-level-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-sm font-bold mb-2">
+                            <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                            等待數據...
+                        </div>
+                        <p id="hero-summary" class="text-sm text-slate-500 leading-relaxed">
+                            系統將依據您的個人基準值進行分析。
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右側：核心圓環圖 (可點擊分析) -->
+            <div class="md:col-span-7 lg:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <!-- RHR Ring -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex flex-col items-center justify-center clickable-metric" onclick="openAnalysis('rhr')">
+                    <div class="relative w-24 h-24 mb-3">
+                        <svg class="w-full h-full" viewBox="0 0 100 100">
+                            <circle class="text-slate-100 stroke-current" stroke-width="8" cx="50" cy="50" r="40" fill="transparent"></circle>
+                            <circle id="ring-rhr" class="text-rose-500 progress-ring__circle stroke-current" stroke-width="8" stroke-linecap="round" cx="50" cy="50" r="40" fill="transparent" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+                        </svg>
+                        <div class="absolute top-0 left-0 w-full h-full flex items-center justify-center flex-col">
+                            <span id="dash-rhr" class="text-xl font-bold text-slate-800">--</span>
+                            <span class="text-[10px] text-slate-400">bpm</span>
+                        </div>
+                    </div>
+                    <p class="font-bold text-slate-700 text-sm flex items-center gap-1">靜止心率 <span class="text-slate-300 text-xs">ⓘ</span></p>
+                    <p id="status-rhr" class="text-xs text-slate-400">--</p>
+                </div>
+
+                <!-- HRV Ring -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex flex-col items-center justify-center clickable-metric" onclick="openAnalysis('hrv')">
+                    <div class="relative w-24 h-24 mb-3">
+                        <svg class="w-full h-full" viewBox="0 0 100 100">
+                            <circle class="text-slate-100 stroke-current" stroke-width="8" cx="50" cy="50" r="40" fill="transparent"></circle>
+                            <circle id="ring-hrv" class="text-orange-500 progress-ring__circle stroke-current" stroke-width="8" stroke-linecap="round" cx="50" cy="50" r="40" fill="transparent" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+                        </svg>
+                        <div class="absolute top-0 left-0 w-full h-full flex items-center justify-center flex-col">
+                            <span id="dash-hrv" class="text-xl font-bold text-slate-800">--</span>
+                            <span class="text-[10px] text-slate-400">ms</span>
+                        </div>
+                    </div>
+                    <p class="font-bold text-slate-700 text-sm flex items-center gap-1">HRV <span class="text-slate-300 text-xs">ⓘ</span></p>
+                    <p id="status-hrv" class="text-xs text-slate-400">--</p>
+                </div>
+
+                <!-- Sleep Efficiency Ring -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex flex-col items-center justify-center clickable-metric" onclick="openAnalysis('efficiency')">
+                    <div class="relative w-24 h-24 mb-3">
+                        <svg class="w-full h-full" viewBox="0 0 100 100">
+                            <circle class="text-slate-100 stroke-current" stroke-width="8" cx="50" cy="50" r="40" fill="transparent"></circle>
+                            <circle id="ring-eff" class="text-indigo-500 progress-ring__circle stroke-current" stroke-width="8" stroke-linecap="round" cx="50" cy="50" r="40" fill="transparent" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+                        </svg>
+                        <div class="absolute top-0 left-0 w-full h-full flex items-center justify-center flex-col">
+                            <span id="dash-eff" class="text-xl font-bold text-slate-800">--</span>
+                            <span class="text-[10px] text-slate-400">%</span>
+                        </div>
+                    </div>
+                    <p class="font-bold text-slate-700 text-sm flex items-center gap-1">睡眠效率 <span class="text-slate-300 text-xs">ⓘ</span></p>
+                    <p id="dash-duration" class="text-xs text-slate-400">--</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Sleep Structure Visualizer -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 animate-enter" style="animation-delay: 0.1s;">
+            <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                睡眠結構分析
+                <span class="text-xs font-normal text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">點擊色塊查看詳解</span>
+            </h3>
+            
+            <div class="h-10 w-full flex rounded-xl overflow-hidden mb-4 cursor-pointer ring-4 ring-transparent hover:ring-indigo-50 transition-all">
+                <div id="vis-deep" onclick="openAnalysis('deep')" class="bg-indigo-700 hover:bg-indigo-800 transition-colors flex items-center justify-center text-xs font-bold text-white/90" style="width: 25%">Deep</div>
+                <div id="vis-rem" onclick="openAnalysis('rem')" class="bg-indigo-400 hover:bg-indigo-500 transition-colors flex items-center justify-center text-xs font-bold text-white/90" style="width: 25%">REM</div>
+                <div id="vis-light" onclick="openAnalysis('light')" class="bg-indigo-200 hover:bg-indigo-300 transition-colors flex items-center justify-center text-xs font-bold text-indigo-900/70" style="width: 45%">Light</div>
+                <div id="vis-awake" onclick="openAnalysis('awake')" class="bg-amber-300 hover:bg-amber-400 transition-colors flex items-center justify-center text-xs font-bold text-amber-900/70" style="width: 5%">Wake</div>
+            </div>
+        </div>
+
+        <!-- 3. Action Cards (Updated Structure) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 animate-enter" style="animation-delay: 0.2s;">
+            
+            <!-- Training Card (Split) -->
+            <div id="card-training" class="bg-white rounded-2xl p-6 border-l-4 border-slate-300 shadow-sm">
+                <div class="flex justify-between items-start mb-4">
+                    <h3 class="font-bold text-slate-800 text-lg">今日訓練建議</h3>
+                    <span class="bg-slate-100 p-2 rounded-lg text-slate-500">💪</span>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-500 uppercase mb-1">🏋️ 重量/肌力</h4>
+                        <p id="text-strength" class="text-slate-700 text-sm font-medium leading-relaxed">請先輸入數據以獲取建議。</p>
+                    </div>
+                    <div class="pt-3 border-t border-slate-100">
+                        <h4 class="text-xs font-bold text-slate-500 uppercase mb-1">🏃 有氧/耐力</h4>
+                        <p id="text-cardio" class="text-slate-700 text-sm font-medium leading-relaxed">請先輸入數據以獲取建議。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sleep Card (Split) -->
+            <div id="card-sleep" class="bg-white rounded-2xl p-6 border-l-4 border-slate-300 shadow-sm">
+                <div class="flex justify-between items-start mb-4">
+                    <h3 class="font-bold text-slate-800 text-lg">今晚睡眠目標</h3>
+                    <span class="bg-slate-100 p-2 rounded-lg text-slate-500">🛌</span>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-500 uppercase mb-1">🎯 具體目標</h4>
+                        <p id="text-sleep-goal" class="text-slate-700 text-sm font-medium leading-relaxed">請先輸入數據以獲取建議。</p>
+                    </div>
+                    <div class="pt-3 border-t border-slate-100">
+                        <h4 class="text-xs font-bold text-slate-500 uppercase mb-1">💡 執行策略</h4>
+                        <p id="text-sleep-advice" class="text-slate-700 text-sm font-medium leading-relaxed">請先輸入數據以獲取建議。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Trend Section -->
+        <div id="history-section" class="hidden animate-enter">
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="font-bold text-slate-800">最近 7 筆記錄</h3>
+                    <button class="text-xs text-red-400 hover:text-red-600" onclick="clearHistory()">清除記錄</button>
+                </div>
+                <div class="flex items-end justify-between h-32 gap-2" id="trend-chart">
+                    <div class="w-full h-full flex items-center justify-center text-slate-400 text-sm bg-slate-50 rounded-lg">暫無歷史數據</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 5. Profile Setup Modal -->
+    <div id="profile-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" onclick="closeProfileModal()"></div>
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 transform transition-all scale-100">
+            
+            <h2 class="text-xl font-bold text-slate-900 mb-2">設定個人生理基準</h2>
+            <p class="text-sm text-slate-500 mb-6">系統將依據您的平常數據區間，提供更精準的狀態分析。</p>
+
+            <div class="space-y-6">
+                <!-- RHR Settings -->
+                <div class="space-y-3">
+                    <label class="block text-sm font-bold text-slate-700 flex items-center gap-2">
+                        <span class="text-rose-500">❤️</span> 靜止心率 (RHR) 區間
+                    </label>
+                    <div class="flex gap-4 items-center">
+                        <div class="flex-1">
+                            <label class="text-xs text-slate-400 mb-1 block">最低</label>
+                            <input type="number" id="prof-rhr-min" value="45" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-center font-bold text-slate-800">
+                        </div>
+                        <span class="text-slate-300">-</span>
+                        <div class="flex-1">
+                            <label class="text-xs text-slate-400 mb-1 block">最高</label>
+                            <input type="number" id="prof-rhr-max" value="55" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-center font-bold text-slate-800">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HRV Settings -->
+                <div class="space-y-3">
+                    <label class="block text-sm font-bold text-slate-700 flex items-center gap-2">
+                        <span class="text-orange-500">⚡</span> HRV 區間 (Garmin)
+                    </label>
+                    <div class="flex gap-4 items-center">
+                        <div class="flex-1">
+                            <label class="text-xs text-slate-400 mb-1 block">最低</label>
+                            <input type="number" id="prof-hrv-min" value="75" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-center font-bold text-slate-800">
+                        </div>
+                        <span class="text-slate-300">-</span>
+                        <div class="flex-1">
+                            <label class="text-xs text-slate-400 mb-1 block">最高</label>
+                            <input type="number" id="prof-hrv-max" value="100" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-center font-bold text-slate-800">
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="saveProfile()" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-200 mt-2">
+                    儲存並重新分析
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. Analysis Modal -->
+    <div id="analysis-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" onclick="closeAnalysis()"></div>
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl shadow-2xl p-0 overflow-hidden transform transition-all scale-100">
+            
+            <div id="modal-header-bg" class="bg-indigo-600 p-6 text-white relative">
+                <button onclick="closeAnalysis()" class="absolute top-4 right-4 text-white/70 hover:text-white">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+                <div class="flex items-center gap-3 mb-2">
+                    <div id="modal-icon" class="bg-white/20 p-2 rounded-lg backdrop-blur-md">📊</div>
+                    <h3 id="modal-title" class="text-xl font-bold">分析標題</h3>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="modal-value" class="text-4xl font-black">--</span>
+                    <span id="modal-unit" class="text-sm opacity-80">--</span>
+                </div>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div>
+                    <span id="modal-eval" class="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs font-bold uppercase tracking-wide">評估中</span>
+                    <p id="modal-desc" class="mt-3 text-slate-600 text-sm leading-relaxed">詳細說明文字...</p>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-100">
+                    <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">💡 改善建議</h4>
+                    <p id="modal-advice" class="text-sm font-medium text-slate-800">建議內容...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. Input Modal -->
+    <div id="input-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity" onclick="closeInputModal()"></div>
+        <div class="absolute inset-0 pointer-events-none flex items-end justify-center md:items-center p-0 md:p-4">
+            <div id="input-modal-panel" class="pointer-events-auto w-full md:w-[600px] bg-white md:rounded-2xl rounded-t-2xl shadow-2xl transition-transform duration-300 transform translate-y-full md:translate-y-0 max-h-[85vh] flex flex-col">
+                <div class="overflow-y-auto p-6 w-full pb-10">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-slate-900">記錄今日數據</h2>
+                        <button onclick="closeInputModal()" class="p-2 bg-slate-100 rounded-full hover:bg-slate-200 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="space-y-6">
+                        <div class="grid grid-cols-3 gap-4">
+                            <div class="space-y-1">
+                                <label class="text-xs font-bold text-slate-500 uppercase">睡眠分數</label>
+                                <input type="number" id="in-score" value="90" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-3 text-center text-lg font-bold text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs font-bold text-slate-500 uppercase">RHR</label>
+                                <input type="number" id="in-rhr" value="50" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-3 text-center text-lg font-bold text-rose-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs font-bold text-slate-500 uppercase">HRV</label>
+                                <input type="number" id="in-hrv" value="85" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-3 text-center text-lg font-bold text-orange-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+
+                        <hr class="border-slate-100">
+
+                        <div class="space-y-4">
+                            <h3 class="text-sm font-bold text-slate-800">睡眠階段 (分鐘)</h3>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="font-bold text-indigo-700">深層睡眠 (Deep)</span>
+                                    <span id="lbl-deep" class="text-slate-500">1h 22m</span>
+                                </div>
+                                <input type="range" id="in-deep" min="0" max="240" value="82" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" oninput="updateLabels()">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="font-bold text-blue-500">快速動眼 (REM)</span>
+                                    <span id="lbl-rem" class="text-slate-500">1h 48m</span>
+                                </div>
+                                <input type="range" id="in-rem" min="0" max="240" value="108" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-500" oninput="updateLabels()">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="font-bold text-sky-400">淺層睡眠 (Light)</span>
+                                    <span id="lbl-light" class="text-slate-500">4h 20m</span>
+                                </div>
+                                <input type="range" id="in-light" min="0" max="480" value="260" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-sky-400" oninput="updateLabels()">
+                            </div>
+                             <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="font-bold text-amber-500">清醒 (Awake)</span>
+                                    <span id="lbl-awake" class="text-slate-500">11m</span>
+                                </div>
+                                <input type="range" id="in-awake" min="0" max="120" value="11" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-amber-500" oninput="updateLabels()">
+                            </div>
+                        </div>
+
+                        <div class="pt-4 flex gap-3">
+                            <button onclick="saveAndClose()" class="flex-1 bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-200">
+                                保存並分析
+                            </button>
+                            <button onclick="toggleSettings()" class="bg-slate-100 text-slate-500 p-3 rounded-xl hover:bg-slate-200">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.39a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                        
+                        <div id="settings-area" class="hidden mt-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                             <p class="text-xs text-slate-500 mb-2">Google Apps Script URL (選填)</p>
+                             <input type="text" id="script-url" class="w-full text-xs p-2 border rounded mb-2" placeholder="https://script.google.com/...">
+                             <button onclick="saveUrl()" class="text-xs bg-slate-800 text-white px-3 py-1 rounded">儲存網址</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 全局變數 ---
+        let currentData = {};
+        // 預設的個人基準 (若無設定)
+        let userProfile = {
+            rhrMin: 50, rhrMax: 70,
+            hrvMin: 40, hrvMax: 60
+        };
+
+        // --- Profile Management ---
+        function loadProfile() {
+            const saved = localStorage.getItem('userProfile');
+            if (saved) {
+                userProfile = JSON.parse(saved);
+                document.getElementById('prof-rhr-min').value = userProfile.rhrMin;
+                document.getElementById('prof-rhr-max').value = userProfile.rhrMax;
+                document.getElementById('prof-hrv-min').value = userProfile.hrvMin;
+                document.getElementById('prof-hrv-max').value = userProfile.hrvMax;
+            } else {
+                openProfileModal();
+            }
+        }
+
+        function saveProfile() {
+            userProfile = {
+                rhrMin: parseInt(document.getElementById('prof-rhr-min').value) || 50,
+                rhrMax: parseInt(document.getElementById('prof-rhr-max').value) || 70,
+                hrvMin: parseInt(document.getElementById('prof-hrv-min').value) || 40,
+                hrvMax: parseInt(document.getElementById('prof-hrv-max').value) || 60,
+            };
+            localStorage.setItem('userProfile', JSON.stringify(userProfile));
+            closeProfileModal();
+            
+            if (currentData.timestamp) {
+                currentData.level = calculateLevel(currentData.score, currentData.rhr, currentData.hrv);
+                renderDashboard(currentData);
+                renderHistory(); 
+            }
+        }
+
+        function openProfileModal() {
+            document.getElementById('profile-modal').classList.remove('hidden');
+        }
+
+        function closeProfileModal() {
+            document.getElementById('profile-modal').classList.add('hidden');
+        }
+
+        // --- 知識庫：各項指標的分析邏輯 (已動態化) ---
+        const metricDefinitions = {
+            score: {
+                title: "睡眠分數", icon: "🏆", unit: "/100",
+                analyze: (val) => {
+                    if (val >= 90) return { eval: "極佳", color: "bg-emerald-500", text: "這是非常罕見的高分！代表您的睡眠時長充足、深層與 REM 比例完美，且極少中斷。", advice: "請記錄昨晚做了什麼，並嘗試複製這些條件。" };
+                    if (val >= 80) return { eval: "良好", color: "bg-green-500", text: "健康的睡眠水平。您應該會感到精神飽滿。", advice: "維持規律的就寢時間是關鍵。" };
+                    if (val >= 70) return { eval: "尚可", color: "bg-yellow-500", text: "睡眠品質及格，但可能有改進空間。", advice: "檢視一下是否太晚進食或睡前使用了手機。" };
+                    return { eval: "需注意", color: "bg-red-500", text: "分數偏低，顯示睡眠被嚴重干擾或時長不足。", advice: "今晚請務必提早 1 小時上床，並創造全黑安靜的環境。" };
+                }
+            },
+            rhr: {
+                title: "靜止心率 (RHR)", icon: "❤️", unit: "bpm",
+                analyze: (val) => {
+                    if (val < userProfile.rhrMin) return { eval: "極佳恢復", color: "bg-emerald-500", text: `低於您的平均範圍 (${userProfile.rhrMin}-${userProfile.rhrMax})，顯示副交感神經運作強勢，心肺恢復狀況極好。`, advice: "您的身體準備好迎接高強度挑戰了。" };
+                    if (val <= userProfile.rhrMax) return { eval: "正常", color: "bg-green-500", text: `位於您的正常範圍內 (${userProfile.rhrMin}-${userProfile.rhrMax})。身體運作穩定。`, advice: "保持目前的運動與作息習慣。" };
+                    return { eval: "略高/疲勞", color: "bg-orange-500", text: `高於您的平均值 (${userProfile.rhrMax})，顯示身體正在處理壓力、酒精代謝或潛在發炎。`, advice: "建議今晚避免劇烈運動和飲酒，專注於呼吸放鬆。" };
+                }
+            },
+            hrv: {
+                title: "心率變異度 (HRV)", icon: "⚡", unit: "ms",
+                analyze: (val) => {
+                    if (val >= userProfile.hrvMax - 5) return { eval: "身心巔峰", color: "bg-emerald-500", text: `HRV 接近或高於您的上限 (${userProfile.hrvMax})，代表自律神經系統彈性極佳，已完全充電。`, advice: "這是進行高難度工作或突破性訓練的最佳時機！" };
+                    if (val >= userProfile.hrvMin) return { eval: "平衡", color: "bg-blue-500", text: `位於您的正常範圍內 (${userProfile.hrvMin}-${userProfile.hrvMax})。交感與副交感神經平衡。`, advice: "維持規律作息，避免過度勞累即可。" };
+                    return { eval: "壓力累積", color: "bg-orange-500", text: `低於您的正常下限 (${userProfile.hrvMin})，顯示身體處於壓力反應（戰或逃模式）。`, advice: "今天請務必安排「主動恢復」：瑜伽、冥想或早點睡覺。" };
+                }
+            },
+            efficiency: {
+                title: "睡眠效率", icon: "📉", unit: "%",
+                analyze: (val) => {
+                    if (val >= 90) return { eval: "高效率", color: "bg-emerald-500", text: "您躺在床上的時間幾乎都在睡覺。這顯示入睡快且半途醒來時間極短。", advice: "完美的睡眠連續性，請繼續保持。" };
+                    if (val >= 85) return { eval: "正常", color: "bg-blue-500", text: "這是大多數健康成人的標準。些許的翻身或短暫清醒是正常的。", advice: "若想提升，可減少睡前飲水以避免夜尿。" };
+                    return { eval: "低效率", color: "bg-orange-500", text: "您花了許多時間在床上「等待入睡」或「清醒」。這可能是失眠或睡眠環境干擾。", advice: "如果躺下 20 分鐘睡不著，建議起身閱讀紙本書，直到有睡意再回床上。" };
+                }
+            },
+            deep: {
+                title: "深層睡眠", icon: "🧬", unit: "分",
+                analyze: (val) => {
+                    if (val >= 90) return { eval: "充足", color: "bg-indigo-600", text: "深層睡眠是「生理修復期」。您有充足的時間進行肌肉生長、組織修復與免疫系統強化。", advice: "您的身體恢復狀況很好，適合進行肌力訓練。" };
+                    if (val >= 45) return { eval: "尚可", color: "bg-indigo-400", text: "達到了基本的生理修復需求。深層睡眠通常發生在入睡後的前半段。", advice: "避免睡前飲酒或吃大餐，這兩者最容易破壞深層睡眠。" };
+                    return { eval: "不足", color: "bg-red-400", text: "深層睡眠過少會導致身體痠痛、免疫力下降與代謝變差。", advice: "嘗試白天多曬太陽，並確保臥室溫度涼爽。" };
+                }
+            },
+            rem: {
+                title: "快速動眼期 (REM)", icon: "🧠", unit: "分",
+                analyze: (val) => {
+                    if (val >= 90) return { eval: "充足", color: "bg-blue-500", text: "REM 是「心理修復期」。大腦在此時整合記憶、調節情緒與處理複雜資訊。", advice: "您的專注力與創意今天應該會很棒，適合學習新技能。" };
+                    if (val >= 60) return { eval: "尚可", color: "bg-blue-400", text: "基本的情緒調節功能已運作。", advice: "不要設太多鬧鐘按「貪睡」，這會切斷最後且最長的 REM 週期。" };
+                    return { eval: "不足", color: "bg-red-400", text: "REM 不足容易導致焦慮、易怒且注意力渙散。酒精是抑制 REM 的最大殺手。", advice: "確保總睡眠時長足夠，大腦會優先補足深層睡眠，最後才輪到 REM。" };
+                }
+            },
+            light: {
+                title: "淺層睡眠", icon: "🍃", unit: "分",
+                analyze: (val) => {
+                    return { eval: "過渡期", color: "bg-sky-400", text: "淺層睡眠佔總睡眠的 50% 左右是正常的。它是深層與 REM 之間的橋樑。", advice: "只要深層與 REM 足夠，淺層睡眠多一點無妨。" };
+                }
+            },
+            awake: {
+                title: "清醒時間", icon: "👀", unit: "分",
+                analyze: (val) => {
+                    if (val <= 20) return { eval: "極佳", color: "bg-emerald-500", text: "您的睡眠連續性非常好，幾乎是一覺到天亮。", advice: "完美的狀態。" };
+                    if (val <= 45) return { eval: "正常", color: "bg-yellow-500", text: "夜間短暫醒來是正常的演化機制，只要能很快睡回去就不算失眠。", advice: "醒來時不要看時鐘，這會增加焦慮感。" };
+                    return { eval: "頻繁中斷", color: "bg-red-500", text: "頻繁或長時間的清醒會破壞睡眠週期，造成「碎片化睡眠」。", advice: "檢查是否有噪音、光線干擾，或考慮使用白噪音機。" };
+                }
+            }
+        };
+
+        // --- Helper Functions ---
+        const getVal = (id) => parseInt(document.getElementById(id).value) || 0;
+        const formatMin = (m) => {
+            const h = Math.floor(m/60);
+            const min = m%60;
+            return h > 0 ? `${h}h ${min}m` : `${min}m`;
+        }
+
+        // --- Analysis Modal Logic ---
+        function openAnalysis(metricType) {
+            if (!currentData.timestamp && document.getElementById('hero-score').innerText === '--') {
+                openInputModal();
+                return;
+            }
+
+            const def = metricDefinitions[metricType];
+            if (!def) return;
+
+            let val = 0;
+            if (metricType === 'score') val = currentData.score;
+            else if (metricType === 'rhr') val = currentData.rhr;
+            else if (metricType === 'hrv') val = currentData.hrv;
+            else if (metricType === 'deep') val = currentData.deep;
+            else if (metricType === 'rem') val = currentData.rem;
+            else if (metricType === 'light') val = currentData.light;
+            else if (metricType === 'awake') val = currentData.awake;
+            else if (metricType === 'efficiency') {
+                const total = currentData.deep + currentData.rem + currentData.light + currentData.awake;
+                val = total > 0 ? Math.round(((total - currentData.awake) / total) * 100) : 0;
+            }
+
+            const result = def.analyze(val);
+
+            document.getElementById('modal-title').innerText = def.title;
+            document.getElementById('modal-icon').innerText = def.icon;
+            document.getElementById('modal-value').innerText = val;
+            document.getElementById('modal-unit').innerText = def.unit;
+            
+            const header = document.getElementById('modal-header-bg');
+            header.className = `p-6 text-white relative transition-colors duration-300 ${result.color.replace('bg-', 'bg-').replace('text-', '')}`;
+
+            document.getElementById('modal-eval').innerText = result.eval;
+            document.getElementById('modal-eval').className = `px-2 py-1 bg-white/20 text-white rounded text-xs font-bold uppercase tracking-wide backdrop-blur-sm`;
+            
+            document.getElementById('modal-desc').innerText = result.text;
+            document.getElementById('modal-advice').innerText = result.advice;
+
+            const modal = document.getElementById('analysis-modal');
+            modal.classList.remove('hidden');
+        }
+
+        function closeAnalysis() {
+            document.getElementById('analysis-modal').classList.add('hidden');
+        }
+
+        // --- Modal & UI Logic ---
+        function openInputModal() {
+            const modal = document.getElementById('input-modal');
+            const panel = document.getElementById('input-modal-panel');
+            modal.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                panel.classList.remove('translate-y-full');
+            });
+            updateLabels(); 
+        }
+
+        function closeInputModal() {
+            const panel = document.getElementById('input-modal-panel');
+            panel.classList.add('translate-y-full');
+            setTimeout(() => {
+                document.getElementById('input-modal').classList.add('hidden');
+            }, 300);
+        }
+
+        function updateLabels() {
+            document.getElementById('lbl-deep').innerText = formatMin(getVal('in-deep'));
+            document.getElementById('lbl-rem').innerText = formatMin(getVal('in-rem'));
+            document.getElementById('lbl-light').innerText = formatMin(getVal('in-light'));
+            document.getElementById('lbl-awake').innerText = formatMin(getVal('in-awake'));
+        }
+
+        function toggleSettings() {
+            document.getElementById('settings-area').classList.toggle('hidden');
+            const savedUrl = localStorage.getItem('scriptUrl');
+            if(savedUrl) document.getElementById('script-url').value = savedUrl;
+        }
+
+        function saveUrl() {
+            const url = document.getElementById('script-url').value;
+            localStorage.setItem('scriptUrl', url);
+            alert('網址已儲存');
+        }
+
+        // --- Core Logic ---
+        function saveAndClose() {
+            const data = {
+                date: new Date().toLocaleDateString(),
+                timestamp: new Date().getTime(),
+                score: getVal('in-score'),
+                rhr: getVal('in-rhr'),
+                hrv: getVal('in-hrv'),
+                deep: getVal('in-deep'),
+                rem: getVal('in-rem'),
+                light: getVal('in-light'),
+                awake: getVal('in-awake')
+            };
+            
+            currentData = data; 
+            data.level = calculateLevel(data.score, data.rhr, data.hrv);
+
+            saveToHistory(data);
+            syncToCloud(data);
+            renderDashboard(data);
+            renderHistory();
+            closeInputModal();
+        }
+
+        function calculateLevel(score, rhr, hrv) {
+            if (hrv < userProfile.hrvMin - 15 || rhr > userProfile.rhrMax + 10 || score < 50) return 1; 
+            if (hrv < userProfile.hrvMin || score < 65) return 2; 
+
+            if (score >= 85 && hrv >= userProfile.hrvMin + 10 && rhr <= userProfile.rhrMax) return 5; 
+            if (score >= 75 && hrv >= userProfile.hrvMin) return 4; 
+            if (score >= 60) return 3; 
+            
+            return 2; 
+        }
+
+        // --- 5級評估與建議 (Updated for specific advice) ---
+        const recoveryLevels = {
+            5: {
+                title: "巔峰狀態", color: "text-indigo-600", bg: "bg-indigo-100", border: "border-indigo-500",
+                training: {
+                    strength: "衝擊大重量 (1-5RM) 或爆發力訓練。這是突破 PR 的最佳時機。",
+                    cardio: "高強度間歇 (HIIT) 或無氧閾值跑 (Zone 4-5)。"
+                },
+                sleep: {
+                    goal: "鞏固適應 (7.5 - 8 小時)。",
+                    advice: "攝取酪蛋白或牛奶助眠，搭配冷熱水交替浴促進代謝。"
+                }
+            },
+            4: {
+                title: "良好狀態", color: "text-emerald-600", bg: "bg-emerald-100", border: "border-emerald-500",
+                training: {
+                    strength: "肌肥大訓練 (8-12RM) 或容量累積期。",
+                    cardio: "節奏跑 (Tempo) 或穩定的中長距離有氧 (Zone 3)。"
+                },
+                sleep: {
+                    goal: "穩定規律 (7.5 小時)。",
+                    advice: "睡前 90 分鐘避免藍光，進行 10 分鐘靜態伸展。"
+                }
+            },
+            3: {
+                title: "維持狀態", color: "text-yellow-600", bg: "bg-yellow-100", border: "border-yellow-500",
+                training: {
+                    strength: "技巧性訓練或中等重量 (RPE 6-7)。避免力竭。",
+                    cardio: "基礎有氧耐力 (Zone 2)，建立有氧底層。"
+                },
+                sleep: {
+                    goal: "重視品質 (8 小時)。",
+                    advice: "練習 4-7-8 呼吸法降低交感神經，確保臥室完全黑暗。"
+                }
+            },
+            2: {
+                title: "疲勞積累", color: "text-orange-600", bg: "bg-orange-100", border: "border-orange-500",
+                training: {
+                    strength: "減量週 (Deload) 強度，重量減半或專注於活動度 (Mobility)。",
+                    cardio: "動態恢復，如輕鬆騎行或快走 (Zone 1)，不超過 30 分鐘。"
+                },
+                sleep: {
+                    goal: "充電補眠 (8.5 小時以上)。",
+                    advice: "考慮下午小睡 20 分鐘 (Power Nap)，睡前泡熱水澡放鬆肌肉。"
+                }
+            },
+            1: {
+                title: "警示狀態", color: "text-red-600", bg: "bg-red-100", border: "border-red-500",
+                training: {
+                    strength: "🛑 完全休息 (Rest Day)。嚴禁重訓。",
+                    cardio: "🛑 完全休息，或僅進行極輕度的散步。"
+                },
+                sleep: {
+                    goal: "深度修復 (9 小時以上)。",
+                    advice: "補充鎂/鋅 (若有習慣)，進行冥想 (Meditation)，絕對禁止酒精。"
+                }
+            }
+        };
+
+        function renderDashboard(data) {
+            document.getElementById('hero-score').innerText = data.score;
+            document.getElementById('dash-rhr').innerText = data.rhr;
+            document.getElementById('dash-hrv').innerText = data.hrv;
+            
+            const totalSleep = data.deep + data.rem + data.light;
+            const totalBed = totalSleep + data.awake;
+            const eff = totalBed > 0 ? Math.round((totalSleep / totalBed) * 100) : 0;
+            document.getElementById('dash-eff').innerText = eff;
+            document.getElementById('dash-duration').innerText = formatMin(totalSleep);
+
+            const lvl = recoveryLevels[data.level];
+            const badge = document.getElementById('hero-level-badge');
+            badge.className = `inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-bold mb-2 ${lvl.bg} ${lvl.color}`;
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-current"></span> ${lvl.title}`;
+            document.getElementById('hero-summary').innerText = `綜合評級為 Level ${data.level}。點擊卡片或圖表可查看各項指標的詳細分析。`;
+
+            // Cards (Updated Logic)
+            const cardT = document.getElementById('card-training');
+            const cardS = document.getElementById('card-sleep');
+            
+            cardT.className = `bg-white rounded-2xl p-6 border-l-4 shadow-sm transition-all duration-500 ${lvl.border}`;
+            document.getElementById('text-strength').innerText = lvl.training.strength;
+            document.getElementById('text-cardio').innerText = lvl.training.cardio;
+
+            cardS.className = `bg-white rounded-2xl p-6 border-l-4 shadow-sm transition-all duration-500 ${lvl.border}`;
+            document.getElementById('text-sleep-goal').innerText = lvl.sleep.goal;
+            document.getElementById('text-sleep-advice').innerText = lvl.sleep.advice;
+
+            // Rings
+            const setRing = (id, percent) => {
+                const ring = document.getElementById(id);
+                let p = percent; 
+                if(id === 'ring-rhr') p = Math.max(0, 100 - (percent - 30)); 
+                if(id === 'ring-hrv') p = Math.min(100, percent); 
+                const offset = 251.2 - (251.2 * p) / 100;
+                ring.style.strokeDashoffset = offset;
+            };
+            setRing('ring-eff', eff);
+            setRing('ring-hrv', data.hrv);
+            setRing('ring-rhr', data.rhr); 
+            
+            const safeTotal = totalBed || 1;
+            document.getElementById('vis-deep').style.width = `${(data.deep/safeTotal)*100}%`;
+            document.getElementById('vis-rem').style.width = `${(data.rem/safeTotal)*100}%`;
+            document.getElementById('vis-light').style.width = `${(data.light/safeTotal)*100}%`;
+            document.getElementById('vis-awake').style.width = `${(data.awake/safeTotal)*100}%`;
+        }
+
+        // --- History & Cloud Sync ---
+        function saveToHistory(data) {
+            let history = JSON.parse(localStorage.getItem('sleepHistory')) || [];
+            history.push(data);
+            if(history.length > 7) history.shift();
+            localStorage.setItem('sleepHistory', JSON.stringify(history));
+        }
+        function getHistory() { return JSON.parse(localStorage.getItem('sleepHistory')) || []; }
+        function clearHistory() {
+            if(confirm("確定要清除所有歷史記錄嗎？")) {
+                localStorage.removeItem('sleepHistory');
+                renderHistory();
+            }
+        }
+        function toggleHistory() {
+            document.getElementById('history-section').classList.toggle('hidden');
+            renderHistory();
+        }
+        function renderHistory() {
+            const history = getHistory();
+            const container = document.getElementById('trend-chart');
+            if(history.length === 0) {
+                container.innerHTML = `<div class="w-full h-full flex items-center justify-center text-slate-400 text-sm bg-slate-50 rounded-lg">暫無歷史數據</div>`;
+                return;
+            }
+            const scores = history.map(h => parseInt(h.score));
+            const min = Math.min(...scores) - 5;
+            const max = 100;
+            let html = '';
+            history.forEach((h) => {
+                const heightPct = Math.max(10, ((h.score - min) / (max - min)) * 100);
+                let colorClass = h.level >= 4 ? 'bg-indigo-500' : h.level <= 2 ? 'bg-orange-400' : 'bg-slate-300';
+                html += `
+                    <div class="flex flex-col items-center justify-end w-full h-full gap-1 group relative">
+                        <div class="text-[10px] font-bold text-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity absolute -top-4">${h.score}</div>
+                        <div style="height: ${heightPct}%" class="w-full max-w-[30px] rounded-t-md ${colorClass} opacity-80 hover:opacity-100 transition-all cursor-pointer" title="${h.date}: Score ${h.score}"></div>
+                        <div class="text-[10px] text-slate-400">${h.date.split('/')[2] || 'D'}</div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+        function syncToCloud(data) {
+            const url = localStorage.getItem('scriptUrl');
+            if(!url) return;
+            fetch(url, {
+                method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(data)
+            }).catch(e => console.error("Sync failed", e));
+        }
+
+        window.onload = function() {
+            loadProfile(); 
+            const history = getHistory();
+            if(history.length > 0) {
+                currentData = history[history.length - 1]; 
+                renderDashboard(currentData);
+                renderHistory();
+            } else {
+                // If no data, do nothing, wait for user input
+            }
+        };
+    </script>
+</body>
+</html>
